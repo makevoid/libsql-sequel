@@ -114,10 +114,15 @@ module Sequel
         :execute_batch
       end
 
+      # The pool sees native errors before _execute wraps them. Recognize stale
+      # streams here so a failed connection is discarded, not checked back in.
+      def disconnect_error?(exception, opts)
+        super || (exception.is_a?(Native::Error) &&
+          /libSQL connection is closed|\b(?:STREAM_EXPIRED|STREAM_NOT_FOUND|StreamExpired|StreamNotFound)\b|\b(?:stream|baton)\b.*(?:expired|not found|closed|invalid)|\binvalid baton\b/i.match?(exception.message))
+      end
+
       def database_specific_error_class(exception, opts)
         case exception.message
-        when /libSQL connection is closed|Hrana:.*stream closed/i
-          DatabaseDisconnectError
         when /UNIQUE constraint failed|PRIMARY KEY must be unique/i
           UniqueConstraintViolation
         when /NOT NULL constraint failed/i

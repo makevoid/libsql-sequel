@@ -30,13 +30,13 @@ Install from [RubyGems](https://rubygems.org/gems/libsql-sequel):
 
 ```ruby
 # Gemfile
-gem 'libsql-sequel', '~> 0.3.1'
+gem 'libsql-sequel', '~> 0.3.2'
 ```
 
 Then run `bundle install`. To install without Bundler:
 
 ```sh
-gem install libsql-sequel -v 0.3.1
+gem install libsql-sequel -v 0.3.2
 ```
 
 Ruby 3.3+ and Sequel 5.80–5.x are required. The native dependency is **pinned to `turso_libsql` 0.2.0**: 0.2.1 contains native debug output of connection credentials and SQL. Do not widen that dependency without reviewing the replacement library. The adapter uses the bundled native library with scoped corrections for the driver's Ruby wrapper; it does not patch global `Libsql` classes or require `sqlite3` at runtime.
@@ -104,6 +104,24 @@ DB[:items].returning(:id).insert(name: 'returned')
 ```
 
 Bound values use native parameters. Named Sequel prepared queries prepare a native statement for each execution and always release it; there is no persistent statement cache. `DB.run` supports SQL batches. Commit and rollback run as SQL so errors propagate to Sequel instead of using the driver's abort-prone native transaction helpers. There are no automatic retries of failed writes.
+
+Expired or closed Hrana streams and invalid batons raise
+`Sequel::DatabaseDisconnectError`. The pool discards the failed native connection,
+so subsequent work uses a fresh connection. The adapter does not replay the failed
+statement or an in-progress transaction. Applications can use Sequel's standard
+connection validator to replace an idle stale connection before application SQL:
+
+```ruby
+db.extension(:connection_validator)
+db.pool.connection_validation_timeout = 1 # validate after one second idle
+```
+
+Validation adds a `SELECT NULL` round trip after the configured idle period. Tune
+that interval for the application; validation does not guarantee that a connection
+cannot fail during a later statement. `connection_validation_timeout = -1` checks
+every checkout, at greater cost. No validation setting is forced on local or remote
+databases by this adapter.
+
 
 ## Values and result types
 

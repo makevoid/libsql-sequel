@@ -61,11 +61,21 @@ database. `bundle exec rake performance` runs the measured memory suite; use the
 runner directly for file mode, filtering, longer samples, and JSON output.
 Benchmarks are opt-in and do not impose noisy wall-clock thresholds on `rake check`.
 
+## 0.3.2 connection recovery regression
+
+`test/disconnect_test.rb` injects native failures at the connection boundary while
+using real Sequel pools and native databases. It covers expired/closed streams,
+invalid batons, wrapped exception identity, pool eviction and subsequent reads,
+preflight validation recovery, no replay of writes or transaction bodies, and
+retaining healthy connections after ordinary SQL errors. Before the fix, the
+expired-stream regression raised generic `Sequel::DatabaseError` and left the
+broken connection in the pool.
+
 ## Packaging
 
 ```sh
 mkdir -p pkg
-gem build libsql-sequel.gemspec --output pkg/libsql-sequel-0.3.1.gem
+gem build libsql-sequel.gemspec --output pkg/libsql-sequel-0.3.2.gem
 ```
 
 The explicit gem file list includes Ruby library files, public docs, examples, README, and LICENSE. It excludes private notes, cloned repositories, credentials, tests, and temporary databases. Nothing is automatically published.
